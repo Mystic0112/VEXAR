@@ -1,0 +1,277 @@
+import { Tema } from "tema.slint";
+
+component BotaoAcao inherits FocusScope {
+    in property <string> texto: "";
+    in property <bool> habilitado: true;
+    callback acionado();
+
+    height: 34px;
+    min-width: 96px;
+
+    accessible-role: button;
+    accessible-label: root.texto;
+    accessible-enabled: root.habilitado;
+    accessible-action-default => {
+        if (root.habilitado) {
+            root.acionado();
+        }
+    }
+
+    key-pressed(event) => {
+        if (root.habilitado && (event.text == Key.Space || event.text == Key.Return)) {
+            root.acionado();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        border-radius: Tema.raio-sm;
+        background: !root.habilitado
+            ? Tema.fundo-controle
+            : (area.pressed
+                ? Tema.destaque-botao-hover
+                : (area.has-hover ? Tema.destaque-botao-hover : Tema.destaque-botao));
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: Tema.foco-teclado;
+
+        Text {
+            text: root.texto;
+            color: root.habilitado ? Tema.texto-primario : Tema.texto-desabilitado;
+            font-size: 13px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    area := TouchArea {
+        enabled: root.habilitado;
+        mouse-cursor: root.habilitado ? pointer : default;
+        clicked => {
+            root.focus();
+            root.acionado();
+        }
+    }
+}
+
+export component SeletorVoz inherits VerticalLayout {
+    in property <[string]> vozes: [];
+    in property <string> voz-atual: "";
+    callback ao-selecionar-voz(string);
+    callback ao-testar-voz();
+
+    private property <bool> aberto: false;
+    private property <bool> tem-vozes: root.vozes.length > 0;
+
+    pure function rotulo-voz(id: string) -> string {
+        if (id == "padrao") {
+            return "Padrão";
+        }
+        if (id == "roberta") {
+            return "Roberta";
+        }
+        if (id == "fun") {
+            return "Fun";
+        }
+        return id;
+    }
+
+    spacing: Tema.espaco-sm;
+    vertical-stretch: 0;
+
+    HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: Tema.espaco-sm;
+
+        combo := FocusScope {
+            horizontal-stretch: 1;
+            height: 34px;
+
+            accessible-role: combobox;
+            accessible-label: "Voz do coach";
+            accessible-value: root.voz-atual != "" ? root.rotulo-voz(root.voz-atual) : "Nenhuma voz disponível";
+            accessible-expandable: root.tem-vozes;
+            accessible-expanded: root.aberto;
+            accessible-enabled: root.tem-vozes;
+            accessible-action-default => {
+                if (root.tem-vozes) {
+                    root.aberto = !root.aberto;
+                }
+            }
+
+            key-pressed(event) => {
+                if (!root.tem-vozes) {
+                    return reject;
+                }
+                if (event.text == Key.Space || event.text == Key.Return) {
+                    root.aberto = !root.aberto;
+                    return accept;
+                }
+                if (event.text == Key.Escape && root.aberto) {
+                    root.aberto = false;
+                    return accept;
+                }
+                if (event.text == Key.DownArrow || event.text == Key.UpArrow) {
+                    root.aberto = true;
+                    return accept;
+                }
+                return reject;
+            }
+
+            Rectangle {
+                border-radius: Tema.raio-sm;
+                background: !root.tem-vozes
+                    ? Tema.fundo-elevado
+                    : (area-combo.has-hover ? Tema.fundo-controle-hover : Tema.fundo-controle);
+                border-width: combo.has-focus ? 2px : 1px;
+                border-color: combo.has-focus
+                    ? Tema.foco-teclado
+                    : (root.aberto ? Tema.destaque : Tema.borda-controle);
+
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 8px;
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.voz-atual != ""
+                            ? root.rotulo-voz(root.voz-atual)
+                            : (root.tem-vozes ? "Selecionar voz" : "Nenhuma voz disponível");
+                        color: root.tem-vozes ? Tema.texto-primario : Tema.texto-desabilitado;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    // Seta geométrica simples (sem emoji)
+                    Text {
+                        text: root.aberto ? "▲" : "▼";
+                        color: root.tem-vozes ? Tema.texto-secundario : Tema.texto-desabilitado;
+                        font-size: 9px;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            area-combo := TouchArea {
+                enabled: root.tem-vozes;
+                mouse-cursor: root.tem-vozes ? pointer : default;
+                clicked => {
+                    combo.focus();
+                    root.aberto = !root.aberto;
+                }
+            }
+        }
+
+        BotaoAcao {
+            texto: "Testar voz";
+            habilitado: root.tem-vozes && root.voz-atual != "";
+            acionado => {
+                root.aberto = false;
+                root.ao-testar-voz();
+            }
+        }
+    }
+
+    // Lista inline de opções quando aberta (evita problemas de popup e facilita navegação por teclado)
+    if root.aberto && root.tem-vozes: Rectangle {
+        vertical-stretch: 0;
+        height: min(136px, lista-vozes.preferred-height);
+        clip: true;
+        background: Tema.fundo-elevado;
+        border-width: 1px;
+        border-color: Tema.borda-controle;
+        border-radius: Tema.raio-sm;
+
+        Flickable {
+            width: parent.width;
+            height: parent.height;
+            content-width: self.width;
+            content-height: lista-vozes.preferred-height;
+
+            lista-vozes := VerticalLayout {
+                width: parent.width;
+                height: self.preferred-height;
+                padding: 4px;
+                spacing: 2px;
+
+                for item in root.vozes: FocusScope {
+                    height: 30px;
+
+                    accessible-role: list-item;
+                    accessible-label: root.rotulo-voz(item);
+                    accessible-checked: item == root.voz-atual;
+                    accessible-action-default => {
+                        root.aberto = false;
+                        if (item != root.voz-atual) {
+                            root.ao-selecionar-voz(item);
+                        }
+                    }
+
+                    key-pressed(event) => {
+                        if (event.text == Key.Space || event.text == Key.Return) {
+                            root.aberto = false;
+                            if (item != root.voz-atual) {
+                                root.ao-selecionar-voz(item);
+                            }
+                            combo.focus();
+                            return accept;
+                        }
+                        if (event.text == Key.Escape) {
+                            root.aberto = false;
+                            combo.focus();
+                            return accept;
+                        }
+                        return reject;
+                    }
+
+                    Rectangle {
+                        border-radius: 3px;
+                        background: item == root.voz-atual
+                            ? Tema.fundo-controle-hover
+                            : (item-area.has-hover ? Tema.fundo-controle : transparent);
+                        border-width: parent.has-focus ? 2px : 0px;
+                        border-color: Tema.foco-teclado;
+
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 8px;
+
+                            Rectangle {
+                                width: 3px;
+                                height: 14px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 2px;
+                                background: item == root.voz-atual ? Tema.destaque : transparent;
+                            }
+
+                            Text {
+                                horizontal-stretch: 1;
+                                text: root.rotulo-voz(item);
+                                color: Tema.texto-primario;
+                                font-size: 13px;
+                                font-weight: item == root.voz-atual ? 600 : 400;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                    }
+
+                    item-area := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.aberto = false;
+                            if (item != root.voz-atual) {
+                                root.ao-selecionar-voz(item);
+                            }
+                            combo.focus();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

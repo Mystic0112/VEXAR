@@ -1,0 +1,75 @@
+import { Tema } from "tema.slint";
+
+export component Interruptor inherits FocusScope {
+    in property <bool> ligado: false;
+    in property <string> rotulo-acessivel: "";
+    in property <bool> grande: false;
+    callback ao-alternar(bool);
+
+    private property <length> trilho-largura: root.grande ? 48px : 40px;
+    private property <length> trilho-altura: root.grande ? 26px : 22px;
+    private property <length> pino-tamanho: root.grande ? 18px : 14px;
+    private property <length> pino-margem: 4px;
+
+    width: root.trilho-largura + 6px;
+    height: root.trilho-altura + 6px;
+
+    accessible-role: switch;
+    accessible-label: root.rotulo-acessivel;
+    accessible-checked: root.ligado;
+    accessible-action-default => {
+        root.ao-alternar(!root.ligado);
+    }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            root.ao-alternar(!root.ligado);
+            return accept;
+        }
+        return reject;
+    }
+
+    // Anel de foco de teclado visível
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        border-radius: (root.trilho-altura + 6px) / 2;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: Tema.foco-teclado;
+        background: transparent;
+    }
+
+    trilho := Rectangle {
+        x: 3px;
+        y: 3px;
+        width: root.trilho-largura;
+        height: root.trilho-altura;
+        border-radius: root.trilho-altura / 2;
+        background: root.ligado
+            ? Tema.destaque
+            : (area.has-hover ? Tema.fundo-controle-hover : Tema.fundo-controle);
+        border-width: root.ligado ? 0px : 1px;
+        border-color: Tema.borda-controle;
+
+        Rectangle {
+            width: root.pino-tamanho;
+            height: root.pino-tamanho;
+            border-radius: root.pino-tamanho / 2;
+            y: (parent.height - self.height) / 2;
+            x: root.ligado
+                ? parent.width - self.width - root.pino-margem
+                : root.pino-margem;
+            background: Tema.texto-primario;
+        }
+    }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.focus();
+            root.ao-alternar(!root.ligado);
+        }
+    }
+}

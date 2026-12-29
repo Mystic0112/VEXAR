@@ -1,0 +1,77 @@
+import { Tema } from "tema.slint";
+
+export component FaixaErro inherits Rectangle {
+    in property <string> mensagem: "";
+
+    vertical-stretch: 0;
+    background: Tema.erro-fundo;
+    accessible-role: text;
+    accessible-label: "Erro: " + root.mensagem;
+
+    // Borda lateral esquerda de destaque para erro
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 4px;
+        height: parent.height;
+        background: Tema.erro-borda;
+    }
+
+    // Divisória inferior
+    Rectangle {
+        x: 0px;
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: Tema.borda-divisoria;
+    }
+
+    HorizontalLayout {
+        vertical-stretch: 0;
+        padding-left: Tema.espaco-lg;
+        padding-right: Tema.espaco-lg;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 10px;
+        alignment: start;
+
+        // Ícone geométrico de alerta (sem emoji)
+        Rectangle {
+            width: 18px;
+            height: 18px;
+            border-radius: 3px;
+            border-width: 1.5px;
+            border-color: Tema.erro-texto;
+            background: transparent;
+
+            Text {
+                text: "!";
+                color: Tema.erro-texto;
+                font-size: 12px;
+                font-weight: 800;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+
+            Text {
+                text: "ERRO";
+                color: Tema.erro-texto;
+                font-size: 11px;
+                font-weight: 800;
+                letter-spacing: 0.8px;
+            }
+
+            Text {
+                text: root.mensagem;
+                color: Tema.erro-texto;
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

@@ -1,0 +1,150 @@
+import { Tema } from "tema.slint";
+import { FalaUi } from "tipos.slint";
+
+export component ListaFalas inherits VerticalLayout {
+    in property <[FalaUi]> falas: [];
+
+    spacing: Tema.espaco-sm;
+    vertical-stretch: 1;
+
+    HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: Tema.espaco-sm;
+
+        Text {
+            horizontal-stretch: 1;
+            text: "ÚLTIMAS FALAS";
+            color: Tema.texto-secundario;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            vertical-alignment: center;
+        }
+
+        if root.falas.length > 0: Text {
+            text: root.falas.length + "";
+            color: Tema.texto-secundario;
+            font-size: 11px;
+            vertical-alignment: center;
+        }
+    }
+
+    if root.falas.length == 0: Rectangle {
+        vertical-stretch: 1;
+        clip: true;
+        background: transparent;
+
+        VerticalLayout {
+            padding-top: 12px;
+            padding-bottom: 12px;
+            spacing: 6px;
+            alignment: start;
+
+            Text {
+                text: "Nenhuma fala ainda";
+                color: Tema.texto-primario;
+                font-size: 14px;
+                font-weight: 600;
+            }
+
+            Text {
+                text: "Quando a partida começar, as dicas do coach vão aparecer aqui com o tempo de jogo e a categoria.";
+                color: Tema.texto-secundario;
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    if root.falas.length > 0: Rectangle {
+        vertical-stretch: 1;
+        clip: true;
+        background: transparent;
+
+        rolagem := Flickable {
+            width: parent.width;
+            height: parent.height;
+            content-width: self.width;
+            content-height: lista-interna.preferred-height;
+
+            lista-interna := VerticalLayout {
+                x: 0px;
+                y: 0px;
+                width: parent.width - 12px;
+                height: self.preferred-height;
+                spacing: 0px;
+
+                for fala[indice] in root.falas: Rectangle {
+                    vertical-stretch: 0;
+                    background: indice == 0 ? Tema.fundo-elevado : transparent;
+                    border-radius: indice == 0 ? Tema.raio-sm : 0px;
+
+                    VerticalLayout {
+                        padding-top: 10px;
+                        padding-bottom: 10px;
+                        padding-left: indice == 0 ? 10px : 0px;
+                        padding-right: indice == 0 ? 10px : 0px;
+                        spacing: 4px;
+
+                        HorizontalLayout {
+                            spacing: 8px;
+
+                            Text {
+                                text: fala.hora != "" ? fala.hora : "--:--";
+                                color: indice == 0 ? Tema.texto-primario : Tema.texto-secundario;
+                                font-size: 11.5px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+
+                            Text {
+                                text: "·";
+                                color: Tema.borda-controle;
+                                font-size: 11.5px;
+                                vertical-alignment: center;
+                            }
+
+                            Text {
+                                horizontal-stretch: 1;
+                                text: fala.categoria;
+                                color: Tema.destaque-texto;
+                                font-size: 11.5px;
+                                font-weight: indice == 0 ? 700 : 600;
+                                overflow: elide;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        Text {
+                            text: fala.texto;
+                            color: indice == 0 ? Tema.texto-primario : Tema.texto-secundario;
+                            font-size: 13px;
+                            font-weight: indice == 0 ? 600 : 400;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    // Divisória simples entre itens anteriores (a fala mais recente já tem fundo elevado)
+                    if indice > 0 && indice < root.falas.length - 1: Rectangle {
+                        x: 0px;
+                        y: parent.height - 1px;
+                        width: parent.width;
+                        height: 1px;
+                        background: Tema.borda-divisoria;
+                    }
+                }
+            }
+        }
+
+        // Indicador discreto de barra de rolagem quando há conteúdo excedente
+        if rolagem.content-height > rolagem.height: Rectangle {
+            x: parent.width - 4px;
+            y: clamp(-rolagem.content-y / max(1px, rolagem.content-height - rolagem.height), 0.0, 1.0)
+                * max(0px, parent.height - self.height);
+            width: 3px;
+            height: max(24px, parent.height * (rolagem.height / rolagem.content-height));
+            border-radius: 2px;
+            background: Tema.borda-controle;
+        }
+    }
+}

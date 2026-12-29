@@ -1,0 +1,428 @@
+import { Tema } from "tema.slint";
+import { CategoriaUi, FalaUi } from "tipos.slint";
+import { Interruptor } from "interruptor.slint";
+import { DeslizanteVolume } from "deslizante.slint";
+import { SeletorVoz } from "seletor_voz.slint";
+import { BarraAbas } from "abas.slint";
+import { FaixaErro } from "faixa_erro.slint";
+import { ListaFalas } from "lista_falas.slint";
+
+export { CategoriaUi, FalaUi }
+
+export component JanelaPrincipal inherits Window {
+    title: "VEXAR";
+    icon: @image-url("../assets/icone.png");
+    preferred-width: 420px;
+    preferred-height: 640px;
+    min-width: 360px;
+    min-height: 520px;
+    background: Tema.fundo-base;
+
+    // Propriedades ligadas ao EstadoUi
+    in property <string> texto-conexao: "Desconectado";
+    // 0 = Desconectado, 1 = ClienteAberto, 2 = EmPartida
+    in property <int> nivel-conexao: 0;
+    in property <bool> ativo: false;
+    in-out property <int> volume: 80;
+    in-out property <bool> volume-arrastando: false;
+    in property <[string]> vozes: [];
+    in property <string> voz: "";
+    in property <[CategoriaUi]> categorias: [];
+    in property <[FalaUi]> falas: [];
+    in property <bool> iniciar-com-windows: false;
+    in property <bool> minimizar-ao-fechar: true;
+    in property <string> erro: "";
+
+    // Callbacks para a camada Rust (só disparados por ação do usuário)
+    callback ao-definir-ativo(bool);
+    callback ao-arrastar-volume(int);
+    callback ao-soltar-volume(int);
+    callback ao-definir-voz(string);
+    callback ao-testar-voz();
+    callback ao-definir-categoria(string, bool);
+    callback ao-definir-iniciar-com-windows(bool);
+    callback ao-definir-minimizar-ao-fechar(bool);
+
+    private property <int> aba-ativa: 0;
+
+    VerticalLayout {
+        spacing: 0px;
+
+        // Cabeçalho fixo: marca VEXAR + controle principal (liga/desliga) + status da conexão
+        Rectangle {
+            vertical-stretch: 0;
+            background: Tema.fundo-elevado;
+
+            VerticalLayout {
+                padding-left: Tema.espaco-lg;
+                padding-right: Tema.espaco-lg;
+                padding-top: 14px;
+                padding-bottom: 12px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    spacing: Tema.espaco-md;
+                    alignment: space-between;
+
+                    Image {
+                        source: @image-url("../assets/letreiro.png");
+                        image-fit: contain;
+                        width: 90px;
+                        height: 36px;
+                        accessible-role: image;
+                        accessible-label: "Logotipo VEXAR";
+                    }
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: end;
+
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 1px;
+
+                            Text {
+                                text: root.ativo ? "Coach ativo" : "Coach pausado";
+                                color: root.ativo ? Tema.texto-primario : Tema.texto-secundario;
+                                font-size: 13px;
+                                font-weight: 700;
+                                horizontal-alignment: right;
+                            }
+                        }
+
+                        Interruptor {
+                            ligado: root.ativo;
+                            grande: true;
+                            rotulo-acessivel: root.ativo ? "Desligar coach" : "Ligar coach";
+                            ao-alternar(novo) => {
+                                root.ao-definir-ativo(novo);
+                            }
+                        }
+                    }
+                }
+
+                // Linha de estado da conexão em palavras
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        y: (parent.height - self.height) / 2;
+                        background: root.nivel-conexao == 2
+                            ? Tema.destaque
+                            : (root.nivel-conexao == 1 ? Tema.status-espera : Tema.status-inativo);
+                    }
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.texto-conexao;
+                        color: root.nivel-conexao == 2 ? Tema.texto-primario : Tema.texto-secundario;
+                        font-size: 13px;
+                        font-weight: root.nivel-conexao == 2 ? 600 : 400;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            Rectangle {
+                x: 0px;
+                y: parent.height - 1px;
+                width: parent.width;
+                height: 1px;
+                background: Tema.borda-divisoria;
+            }
+        }
+
+        // Faixa de erro visível sem tapar os controles
+        if root.erro != "": FaixaErro {
+            mensagem: root.erro;
+        }
+
+        // Navegação em duas abas: Agora e Ajustes
+        BarraAbas {
+            aba-ativa <=> root.aba-ativa;
+        }
+
+        // Conteúdo da aba "Agora"
+        if root.aba-ativa == 0: VerticalLayout {
+            vertical-stretch: 1;
+            padding: Tema.espaco-lg;
+            spacing: Tema.espaco-lg;
+
+            // Volume
+            VerticalLayout {
+                vertical-stretch: 0;
+                spacing: Tema.espaco-sm;
+
+                HorizontalLayout {
+                    vertical-stretch: 0;
+                    spacing: Tema.espaco-sm;
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: "VOLUME";
+                        color: Tema.texto-secundario;
+                        font-size: 11px;
+                        font-weight: 700;
+                        letter-spacing: 0.8px;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: root.volume + "%";
+                        color: Tema.texto-primario;
+                        font-size: 13px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+
+                DeslizanteVolume {
+                    valor <=> root.volume;
+                    arrastando <=> root.volume-arrastando;
+                    rotulo-acessivel: "Volume das falas do coach";
+                    ao-alterar(v) => {
+                        root.ao-arrastar-volume(v);
+                    }
+                    ao-soltar(v) => {
+                        root.ao-soltar-volume(v);
+                    }
+                }
+            }
+
+            // Seleção de voz e botão Testar voz
+            VerticalLayout {
+                vertical-stretch: 0;
+                spacing: Tema.espaco-sm;
+
+                Text {
+                    text: "VOZ";
+                    color: Tema.texto-secundario;
+                    font-size: 11px;
+                    font-weight: 700;
+                    letter-spacing: 0.8px;
+                }
+
+                SeletorVoz {
+                    vozes: root.vozes;
+                    voz-atual: root.voz;
+                    ao-selecionar-voz(nova) => {
+                        root.ao-definir-voz(nova);
+                    }
+                    ao-testar-voz => {
+                        root.ao-testar-voz();
+                    }
+                }
+            }
+
+            // Divisória antes das últimas falas
+            Rectangle {
+                vertical-stretch: 0;
+                height: 1px;
+                background: Tema.borda-divisoria;
+            }
+
+            // Últimas falas
+            ListaFalas {
+                falas: root.falas;
+            }
+        }
+
+        // Conteúdo da aba "Ajustes"
+        if root.aba-ativa == 1: Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            background: transparent;
+
+            rolagem-ajustes := Flickable {
+                width: parent.width;
+                height: parent.height;
+                content-width: self.width;
+                content-height: conteudo-ajustes.preferred-height;
+
+                conteudo-ajustes := VerticalLayout {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: self.preferred-height;
+                    padding-left: Tema.espaco-lg;
+                    padding-right: Tema.espaco-lg + 12px;
+                    padding-top: Tema.espaco-lg;
+                    padding-bottom: Tema.espaco-lg;
+                    spacing: Tema.espaco-lg;
+
+                    // Categorias com interruptor
+                    VerticalLayout {
+                        vertical-stretch: 0;
+                        spacing: Tema.espaco-sm;
+
+                        Text {
+                            text: "CATEGORIAS";
+                            color: Tema.texto-secundario;
+                            font-size: 11px;
+                            font-weight: 700;
+                            letter-spacing: 0.8px;
+                        }
+
+                        if root.categorias.length == 0: Text {
+                            text: "Nenhuma categoria carregada.";
+                            color: Tema.texto-secundario;
+                            font-size: 13px;
+                        }
+
+                        VerticalLayout {
+                            vertical-stretch: 0;
+                            spacing: 0px;
+
+                            for cat[idx] in root.categorias: Rectangle {
+                                height: 42px;
+                                background: transparent;
+
+                                HorizontalLayout {
+                                    spacing: Tema.espaco-md;
+                                    alignment: space-between;
+
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: cat.nome;
+                                        color: Tema.texto-primario;
+                                        font-size: 13.5px;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Interruptor {
+                                            ligado: cat.ligada;
+                                            rotulo-acessivel: "Categoria " + cat.nome;
+                                            ao-alternar(novo) => {
+                                                root.ao-definir-categoria(cat.id, novo);
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if idx < root.categorias.length - 1: Rectangle {
+                                    x: 0px;
+                                    y: parent.height - 1px;
+                                    width: parent.width;
+                                    height: 1px;
+                                    background: Tema.borda-divisoria;
+                                }
+                            }
+                        }
+                    }
+
+                    // Divisória
+                    Rectangle {
+                        vertical-stretch: 0;
+                        height: 1px;
+                        background: Tema.borda-divisoria;
+                    }
+
+                    // Opções do aplicativo
+                    VerticalLayout {
+                        vertical-stretch: 0;
+                        spacing: Tema.espaco-sm;
+
+                        Text {
+                            text: "APLICATIVO";
+                            color: Tema.texto-secundario;
+                            font-size: 11px;
+                            font-weight: 700;
+                            letter-spacing: 0.8px;
+                        }
+
+                        VerticalLayout {
+                            vertical-stretch: 0;
+                            spacing: 0px;
+
+                            Rectangle {
+                                height: 44px;
+                                background: transparent;
+
+                                HorizontalLayout {
+                                    spacing: Tema.espaco-md;
+                                    alignment: space-between;
+
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: "Iniciar com o Windows";
+                                        color: Tema.texto-primario;
+                                        font-size: 13.5px;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Interruptor {
+                                            ligado: root.iniciar-com-windows;
+                                            rotulo-acessivel: "Iniciar com o Windows";
+                                            ao-alternar(novo) => {
+                                                root.ao-definir-iniciar-com-windows(novo);
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    x: 0px;
+                                    y: parent.height - 1px;
+                                    width: parent.width;
+                                    height: 1px;
+                                    background: Tema.borda-divisoria;
+                                }
+                            }
+
+                            Rectangle {
+                                height: 44px;
+                                background: transparent;
+
+                                HorizontalLayout {
+                                    spacing: Tema.espaco-md;
+                                    alignment: space-between;
+
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: "Minimizar ao fechar";
+                                        color: Tema.texto-primario;
+                                        font-size: 13.5px;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Interruptor {
+                                            ligado: root.minimizar-ao-fechar;
+                                            rotulo-acessivel: "Minimizar ao fechar";
+                                            ao-alternar(novo) => {
+                                                root.ao-definir-minimizar-ao-fechar(novo);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if rolagem-ajustes.content-height > rolagem-ajustes.height: Rectangle {
+                x: parent.width - 6px;
+                y: clamp(-rolagem-ajustes.content-y / max(1px, rolagem-ajustes.content-height - rolagem-ajustes.height), 0.0, 1.0)
+                    * max(0px, parent.height - self.height);
+                width: 3px;
+                height: max(24px, parent.height * (rolagem-ajustes.height / rolagem-ajustes.content-height));
+                border-radius: 2px;
+                background: Tema.borda-controle;
+            }
+        }
+    }
+}

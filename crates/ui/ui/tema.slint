@@ -1,0 +1,42 @@
+export global Tema {
+    // Superfícies escuras sóbrias (sem gradiente, sem brilho)
+    out property <color> fundo-base: #111216;
+    out property <color> fundo-elevado: #181A20;
+    out property <color> fundo-controle: #22252E;
+    out property <color> fundo-controle-hover: #2C303C;
+
+    // Bordas e divisórias
+    out property <color> borda-divisoria: #2A2D37;
+    out property <color> borda-controle: #454A59;
+    out property <color> foco-teclado: #F3F4F6;
+
+    // Tipografia (contraste >= 7:1 sobre fundos escuros)
+    out property <color> texto-primario: #F3F4F6;
+    out property <color> texto-secundario: #A8AEBC;
+    out property <color> texto-desabilitado: #7C8292;
+
+    // Marca VEXAR (#E12848): usado em preenchimentos, indicadores ativos e ações
+    out property <color> destaque: #E12848;
+    // Tom escurecido para botões sólidos com texto branco pequeno (contraste >= 5.5:1)
+    out property <color> destaque-botao: #C41D3B;
+    out property <color> destaque-botao-hover: #A91732;
+    // Tom clareado para texto pequeno de destaque sobre fundo escuro (contraste >= 5.8:1)
+    out property <color> destaque-texto: #FF6B81;
+
+    // Faixa de erro (distinta do destaque por estrutura, ícone geométrico e rótulo "ERRO")
+    out property <color> erro-fundo: #2A161A;
+    out property <color> erro-borda: #E12848;
+    out property <color> erro-texto: #FFD6DC;
+
+    // Indicadores de conexão neutros (somente a marca fica em destaque quando ativo)
+    out property <color> status-inativo: #6E7485;
+    out property <color> status-espera: #C4C9D4;
+
+    // Espaçamento e raios
+    out property <length> espaco-xs: 4px;
+    out property <length> espaco-sm: 8px;
+    out property <length> espaco-md: 12px;
+    out property <length> espaco-lg: 16px;
+    out property <length> raio-sm: 4px;
+    out property <length> raio-md: 6px;
+}

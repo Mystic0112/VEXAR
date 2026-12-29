@@ -1,0 +1,112 @@
+import { Tema } from "tema.slint";
+
+component BotaoAba inherits FocusScope {
+    in property <string> titulo: "";
+    in property <bool> ativa: false;
+    callback selecionar();
+    callback mover-aba();
+
+    horizontal-stretch: 1;
+    height: 38px;
+
+    accessible-role: tab;
+    accessible-label: root.titulo;
+    accessible-checked: root.ativa;
+    accessible-action-default => {
+        root.selecionar();
+    }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            root.selecionar();
+            return accept;
+        }
+        if (event.text == Key.LeftArrow || event.text == Key.RightArrow) {
+            root.mover-aba();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        background: area.has-hover && !root.ativa ? Tema.fundo-elevado : transparent;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: Tema.foco-teclado;
+        border-radius: Tema.raio-sm;
+
+        Text {
+            text: root.titulo;
+            color: root.ativa ? Tema.texto-primario : Tema.texto-secundario;
+            font-size: 13px;
+            font-weight: root.ativa ? 700 : 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        // Indicador inferior sólido na cor da marca
+        Rectangle {
+            x: 0px;
+            y: parent.height - 2px;
+            width: parent.width;
+            height: 2px;
+            background: root.ativa ? Tema.destaque : transparent;
+        }
+    }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.focus();
+            root.selecionar();
+        }
+    }
+}
+
+export component BarraAbas inherits Rectangle {
+    in-out property <int> aba-ativa: 0;
+
+    height: 39px;
+    background: Tema.fundo-base;
+
+    accessible-role: tab-list;
+    accessible-label: "Seções do VEXAR";
+
+    HorizontalLayout {
+        padding-left: Tema.espaco-lg;
+        padding-right: Tema.espaco-lg;
+        spacing: Tema.espaco-sm;
+
+        aba-agora := BotaoAba {
+            titulo: "Agora";
+            ativa: root.aba-ativa == 0;
+            selecionar => {
+                root.aba-ativa = 0;
+            }
+            mover-aba => {
+                root.aba-ativa = 1;
+                aba-ajustes.focus();
+            }
+        }
+
+        aba-ajustes := BotaoAba {
+            titulo: "Ajustes";
+            ativa: root.aba-ativa == 1;
+            selecionar => {
+                root.aba-ativa = 1;
+            }
+            mover-aba => {
+                root.aba-ativa = 0;
+                aba-agora.focus();
+            }
+        }
+    }
+
+    // Linha divisória inferior
+    Rectangle {
+        x: 0px;
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: Tema.borda-divisoria;
+    }
+}
