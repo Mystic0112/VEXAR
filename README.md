@@ -6,6 +6,12 @@ Coach de voz para League of Legends no Windows. Durante a partida, o VEXAR consu
 
 Com Rust estável, as ferramentas de compilação C++ do Visual Studio e o Windows SDK instalados, rode `cargo build --release -p vexar` na raiz. O executável fica em `target\release\vexar.exe`.
 
+## Release portátil para Windows x64
+
+Em uma máquina com as ferramentas de compilação e as dependências do Cargo já em cache, rode `powershell -NoProfile -File .\scripts\release.ps1`. O script compila com CRT estático e gera `dist\VEXAR-<versão>-windows-x64.exe` e `dist\SHA256SUMS.txt`. O executável roda sem instalar o Visual C++ Redistributable.
+
+Coloque suas pastas `vozes` e `dados` ao lado do executável. Uma pasta existente indicada no TOML tem prioridade. Ao mover o programa, se um caminho configurado ficar indisponível, o VEXAR usa a pasta padrão encontrada, quando ela existe. Sem pacotes de voz, o app abre e mostra na faixa de erro onde colocá-los.
+
 ## Vozes e dados locais
 
 O usuário fornece os próprios pacotes `padrao.pak`, `roberta.pak` e `fun.pak`, além de `textos.json` e `champions.json`. Em `%APPDATA%\Vexar\config.toml`, aponte para as pastas locais:

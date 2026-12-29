@@ -43,6 +43,14 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
+        let exe = env::current_exe().ok();
+        let atual = env::current_dir().ok();
+        Self::padrao_com_bases(exe.as_deref().and_then(Path::parent), atual.as_deref())
+    }
+}
+
+impl Config {
+    fn padrao_com_bases(executavel: Option<&Path>, atual: Option<&Path>) -> Self {
         Self {
             ativo: true,
             voz: "padrao".into(),
@@ -53,8 +61,8 @@ impl Default for Config {
                 .collect(),
             iniciar_com_windows: false,
             minimizar_ao_fechar: true,
-            pasta_vozes: localizar_pasta("ABSOL/voices"),
-            pasta_dados: localizar_pasta("extraido"),
+            pasta_vozes: localizar_pasta("vozes", "ABSOL/voices", executavel, atual),
+            pasta_dados: localizar_pasta("dados", "extraido", executavel, atual),
             lockfile_lcu: PathBuf::from("C:/Riot Games/League of Legends/lockfile"),
             tempos: Tempos::default(),
             cooldowns: Cooldowns::default(),
@@ -121,14 +129,22 @@ impl Default for Cooldowns {
     }
 }
 
-fn localizar_pasta(nome: &str) -> PathBuf {
-    let exe = env::current_exe().ok();
-    let atual = env::current_dir().ok();
-    let base_exe = exe.as_deref().and_then(Path::parent);
-    buscar_pasta(nome, base_exe, atual.as_deref()).unwrap_or_else(|| {
-        base_exe
-            .or(atual.as_deref())
-            .map_or_else(|| PathBuf::from(nome), |base| base.join(nome))
+fn localizar_pasta(
+    nome: &str,
+    legado: &str,
+    executavel: Option<&Path>,
+    atual: Option<&Path>,
+) -> PathBuf {
+    if let Some(portatil) = executavel.map(|base| base.join(nome))
+        && portatil.is_dir()
+    {
+        return portatil;
+    }
+    buscar_pasta(legado, executavel, atual).unwrap_or_else(|| {
+        executavel
+            .or(atual)
+            .unwrap_or_else(|| Path::new(""))
+            .join(nome)
     })
 }
 
@@ -175,20 +191,32 @@ pub fn caminho_padrao() -> Result<PathBuf, ErroConfig> {
 
 impl Config {
     pub fn carregar(caminho: &Path) -> Result<Self, ErroConfig> {
+        Self::carregar_com_padrao(caminho, Self::default())
+    }
+
+    fn carregar_com_padrao(caminho: &Path, padrao: Self) -> Result<Self, ErroConfig> {
         match fs::read_to_string(caminho) {
             Ok(dados) => {
                 let mut config: Self = toml::from_str(&dados)?;
                 config.validar()?;
-                for (id, ligado) in Self::default().categorias {
+                for (id, ligado) in padrao.categorias {
                     config.categorias.entry(id).or_insert(ligado);
                 }
                 for (id, segundos) in Cooldowns::default().por_categoria {
                     config.cooldowns.por_categoria.entry(id).or_insert(segundos);
                 }
                 config.resolver_caminhos(caminho)?;
+                for (pasta, padrao) in [
+                    (&mut config.pasta_vozes, padrao.pasta_vozes),
+                    (&mut config.pasta_dados, padrao.pasta_dados),
+                ] {
+                    if !pasta.is_dir() && padrao.is_dir() {
+                        *pasta = padrao;
+                    }
+                }
                 Ok(config)
             }
-            Err(erro) if erro.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(erro) if erro.kind() == io::ErrorKind::NotFound => Ok(padrao),
             Err(erro) => Err(erro.into()),
         }
     }
@@ -305,9 +333,68 @@ mod testes {
     }
 
     #[test]
+    fn pastas_portateis_tem_prioridade_apenas_ao_lado_do_exe() {
+        let pasta = tempfile::tempdir().unwrap();
+        let raiz = pasta.path();
+        let exe = raiz.join("bin");
+        let atual = raiz.join("trabalho");
+        for pasta in [raiz.join("vozes"), atual.join("dados"), exe.clone()] {
+            fs::create_dir_all(pasta).unwrap();
+        }
+
+        let localizar = || Config::padrao_com_bases(Some(&exe), Some(&atual));
+        let config = localizar();
+        assert_eq!(config.pasta_vozes, exe.join("vozes"));
+        assert_eq!(config.pasta_dados, exe.join("dados"));
+
+        fs::create_dir_all(raiz.join("ABSOL/voices")).unwrap();
+        fs::create_dir_all(atual.join("extraido")).unwrap();
+        let config = localizar();
+        assert_eq!(config.pasta_vozes, raiz.join("ABSOL/voices"));
+        assert_eq!(config.pasta_dados, atual.join("extraido"));
+
+        fs::create_dir(exe.join("vozes")).unwrap();
+        fs::create_dir(exe.join("dados")).unwrap();
+        let config = localizar();
+        assert_eq!(config.pasta_vozes, exe.join("vozes"));
+        assert_eq!(config.pasta_dados, exe.join("dados"));
+    }
+
+    #[test]
+    fn substitui_pastas_configuradas_ausentes_se_o_padrao_existir() {
+        let pasta = tempfile::tempdir().unwrap();
+        let exe = pasta.path().join("instalacao");
+        let base_config = pasta.path().join("preferencias");
+        let caminho = base_config.join("config.toml");
+        fs::create_dir_all(&exe).unwrap();
+        fs::create_dir_all(base_config.join("legado_dados")).unwrap();
+        fs::write(
+            &caminho,
+            "pasta_vozes = 'legado_vozes'\npasta_dados = 'legado_dados'",
+        )
+        .unwrap();
+        let carregar = || {
+            Config::carregar_com_padrao(&caminho, Config::padrao_com_bases(Some(&exe), None))
+                .unwrap()
+        };
+        assert_eq!(carregar().pasta_vozes, base_config.join("legado_vozes"));
+
+        fs::create_dir(exe.join("vozes")).unwrap();
+        fs::create_dir(exe.join("dados")).unwrap();
+        let config = carregar();
+        assert_eq!(config.pasta_vozes, exe.join("vozes"));
+        assert_eq!(config.pasta_dados, base_config.join("legado_dados"));
+
+        fs::remove_dir(base_config.join("legado_dados")).unwrap();
+        assert_eq!(carregar().pasta_dados, exe.join("dados"));
+    }
+
+    #[test]
     fn resolve_relativos_no_toml_preserva_invalido_e_troca_atomicamente() {
         let pasta = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
         let caminho = pasta.path().join("config.toml");
+        fs::create_dir(pasta.path().join("vozes")).unwrap();
+        fs::create_dir(pasta.path().join("dados")).unwrap();
         fs::write(&caminho, "pasta_vozes = 'vozes'\npasta_dados = 'dados'\nlockfile_lcu = 'lockfile'\n[ categorias ]\nkill = false").unwrap();
         let mut config = Config::carregar(&caminho).unwrap();
         assert_eq!(config.pasta_vozes, pasta.path().join("vozes"));

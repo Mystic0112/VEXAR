@@ -292,16 +292,20 @@ impl Servico {
         let mut estado = estado_inicial(&config);
         let vozes = Vozes::abrir(&config.pasta_vozes);
         estado.vozes = vozes.disponiveis();
-        let erro_pacote = vozes
-            .erros
-            .iter()
-            .find(|(id, _)| id == &config.voz || id == "padrao")
-            .map(|(id, erro)| {
-                format!(
-                    "{}: {erro}",
-                    config.pasta_vozes.join(format!("{id}.pak")).display()
-                )
-            });
+        let erro_pacote = if estado.vozes.is_empty() {
+            Some("Coloque a pasta 'vozes' com os pacotes .pak ao lado do vexar.exe.".into())
+        } else {
+            vozes
+                .erros
+                .iter()
+                .find(|(id, _)| id == &config.voz || id == "padrao")
+                .map(|(id, erro)| {
+                    format!(
+                        "{}: {erro}",
+                        config.pasta_vozes.join(format!("{id}.pak")).display()
+                    )
+                })
+        };
         let textos = Textos::carregar(&config.pasta_dados);
         let campeoes = carregar_campeoes(&config.pasta_dados);
         let metadados = crate::metadados::Metadados::carregar(
@@ -883,12 +887,32 @@ mod testes {
     }
 
     #[test]
-    fn informa_o_caminho_dos_pacotes_ausentes_em_portugues() {
+    fn inicia_sem_vozes_e_publica_a_instrucao_na_faixa_de_erro() {
+        struct SemPartida;
+        impl Fonte for SemPartida {
+            fn snapshot(&mut self) -> Result<Option<Snapshot>, ErroRiot> {
+                Ok(None)
+            }
+        }
+
         let pasta = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
-        let config = config(pasta.path());
-        let servico = Servico::novo(config.clone(), Ok(pasta.path().join("config.toml")));
-        let erro = servico.erro_recursos.unwrap();
-        assert!(erro.contains(&config.pasta_vozes.join("padrao.pak").display().to_string()));
-        assert!(erro.contains("Confira"));
+        let servico = iniciar_com_fonte(
+            config(pasta.path()),
+            pasta.path().join("config.toml"),
+            SemPartida,
+        );
+        let estado = servico
+            .estados()
+            .recv_timeout(Duration::from_secs(2))
+            .unwrap();
+        assert_eq!(estado.conexao, Conexao::Desconectado);
+        assert!(estado.vozes.is_empty());
+        assert!(
+            estado
+                .erro
+                .unwrap()
+                .contains("Coloque a pasta 'vozes' com os pacotes .pak ao lado do vexar.exe.")
+        );
+        servico.encerrar().unwrap();
     }
 }

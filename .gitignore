@@ -3,3 +3,5 @@ target/
 *.pak
 *.mp3
 *.exe
+dist/
+*.zip
